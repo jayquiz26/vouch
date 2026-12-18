@@ -7,7 +7,9 @@ from discord import app_commands
 from discord.ext import tasks
 
 TOKEN = os.environ["DISCORD_TOKEN"]
-CONFIG_FILE = Path(os.environ.get("CONFIG_PATH", "vouch_config.json"))
+CONFIG_FILE = Path(
+    os.environ.get("CONFIG_PATH") or ("/data/vouch_config.json" if Path("/data").is_dir() else "vouch_config.json")
+)
 DEFAULT_AUTHOR_ID = int(os.environ["AUTHOR_ID"]) if os.environ.get("AUTHOR_ID") else None
 RENAME_EVERY_MINUTES = 10  # Discord limits channel renames to about 2 per 10 minutes
 STATUS_TEXT = "Busy counting"
@@ -74,7 +76,17 @@ class VouchBot(discord.Client):
                 channel = guild.get_channel(cfg["vouch_channel"]) if guild else None
                 if channel is not None:
                     self.counts[guild_id] = await count_forwards(channel, cfg.get("author_id"))
-        print(f"Logged in as {self.user}")
+        print(f"Logged in as {self.user} in {len(self.guilds)} servers")
+        print(
+            "Invite link: https://discord.com/oauth2/authorize"
+            f"?client_id={self.user.id}&scope=bot+applications.commands&permissions=19472"
+        )
+
+    async def on_guild_remove(self, guild):
+        guild_id = str(guild.id)
+        self.counts.pop(guild_id, None)
+        if self.config.pop(guild_id, None) is not None:
+            save_config(self.config)
 
     async def on_message(self, message):
         if message.guild is None:
